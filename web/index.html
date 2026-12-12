@@ -118,6 +118,10 @@ grub2-mkpasswd-pbkdf2</pre>
   <div class="card">
     <h2>Storage (MiB)</h2>
     <div class="chk"><input type="checkbox" id="encrypt" checked><label for="encrypt" style="margin:0;color:var(--ink)">Encrypt the LVM volume with LUKS</label></div>
+    <div class="bar" style="margin:6px 0 4px">
+      <button type="button" id="preset_default">Default sizes (about 85 GiB)</button>
+      <button type="button" id="preset_small">Small lab disk (about 32 GiB)</button>
+    </div>
     <div class="row3">
       <div><label for="s_swap">swap</label><input type="number" id="s_swap" min="512" value="8192"></div>
       <div><label for="s_root">/</label><input type="number" id="s_root" min="1024" value="20480"></div>
@@ -494,6 +498,13 @@ grub2-mkpasswd-pbkdf2</pre>
   try { var t = localStorage.getItem("ksb-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}
 
   document.querySelectorAll("input,select").forEach(function (el) { el.addEventListener("input", render); el.addEventListener("change", render); });
+  var PRESETS = {
+    "default": { swap: 8192, root: 20480, home: 10240, tmp: 5120, "var": 20480, log: 10240, audit: 5120, vartmp: 5120 },
+    "small":   { swap: 2048, root: 10240, home: 2048,  tmp: 2048, "var": 8192,  log: 2048,  audit: 2048, vartmp: 2048 }
+  };
+  function preset(name) { SIZE.forEach(function (k) { $("s_" + k).value = PRESETS[name][k]; }); render(); }
+  $("preset_default").addEventListener("click", function () { preset("default"); });
+  $("preset_small").addEventListener("click", function () { preset("small"); });
   $("copy").addEventListener("click", copy);
   $("dl").addEventListener("click", download);
   $("reset").addEventListener("click", reset);
