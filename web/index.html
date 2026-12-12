@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kickstart builder</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --ink:#1b1f24; --muted:#5b6470; --line:#d9dde3;
+  --accent:#1f4e9c; --accent-ink:#ffffff; --code-bg:#0f1720; --code-ink:#d7e2ee;
+  --warn-bg:#fff4e5; --warn-ink:#8a4b00; --ok-bg:#e8f5ec; --ok-ink:#17602f; --field:#ffffff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12151a; --panel:#1b2027; --ink:#e7eaee; --muted:#9aa4b0; --line:#2d3540;
+    --accent:#6ea0ee; --accent-ink:#0b1220; --code-bg:#0b0f14; --code-ink:#d7e2ee;
+    --warn-bg:#3a2a12; --warn-ink:#ffc98a; --ok-bg:#12301d; --ok-ink:#8fe0a8; --field:#12161c;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12151a; --panel:#1b2027; --ink:#e7eaee; --muted:#9aa4b0; --line:#2d3540;
+  --accent:#6ea0ee; --accent-ink:#0b1220; --code-bg:#0b0f14; --code-ink:#d7e2ee;
+  --warn-bg:#3a2a12; --warn-ink:#ffc98a; --ok-bg:#12301d; --ok-ink:#8fe0a8; --field:#12161c;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{padding:20px 16px 4px;max-width:1280px;margin:0 auto}
+h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;color:var(--muted)}
+main{max-width:1280px;margin:0 auto;padding:12px 16px 40px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width: 980px){ main{grid-template-columns:minmax(0,460px) minmax(0,1fr)} .out{position:sticky;top:12px;align-self:start} }
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:14px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 3px}
+label:first-of-type{margin-top:0}
+input[type=text],input[type=number],select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--ink);font:inherit}
+input.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.seg label{margin:0;padding:7px 14px;border:1px solid var(--line);border-radius:7px;cursor:pointer;color:var(--ink);background:var(--field)}
+.seg input:checked+label{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.seg input:focus-visible+label{outline:2px solid var(--accent);outline-offset:1px}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:8px 0;color:var(--ink);font-size:14px}
+.chk input{margin-top:4px}
+.hint{font-size:12px;color:var(--muted);margin:4px 0 0}
+.hint code,.cmd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.msgs{display:grid;gap:6px;margin-bottom:12px}
+.msg{padding:8px 12px;border-radius:8px;font-size:13px}
+.msg.warn{background:var(--warn-bg);color:var(--warn-ink)}
+.msg.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+button{padding:8px 14px;border-radius:7px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+textarea{width:100%;height:520px;resize:vertical;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);color:var(--code-ink);padding:12px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto}
+.boot{margin-top:12px;padding:10px 12px;border:1px dashed var(--line);border-radius:8px;background:var(--panel)}
+.boot b{display:block;font-size:13px;margin-bottom:4px}
+.boot .cmd{display:block;word-break:break-all;padding:6px 8px;background:var(--code-bg);color:var(--code-ink);border-radius:6px}
+details{margin-top:8px} summary{cursor:pointer;color:var(--accent)}
+pre.snip{margin:6px 0 0;padding:8px 10px;background:var(--code-bg);color:var(--code-ink);border-radius:6px;overflow:auto;font-size:12px}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Kickstart builder</h1>
+  <p>RHEL 7, 8, 9 and 10 &middot; FIPS at install &middot; DISA STIG &middot; LUKS-encrypted NVMe &middot; DHCP. Everything runs in your browser; nothing is sent anywhere.</p>
+</header>
+<main>
+<section class="in">
+  <div class="card">
+    <h2>Release</h2>
+    <div class="seg" role="radiogroup" aria-label="RHEL release">
+      <input type="radio" name="v" id="v7" value="7"><label for="v7">RHEL 7</label>
+      <input type="radio" name="v" id="v8" value="8"><label for="v8">RHEL 8</label>
+      <input type="radio" name="v" id="v9" value="9" checked><label for="v9">RHEL 9</label>
+      <input type="radio" name="v" id="v10" value="10"><label for="v10">RHEL 10</label>
+    </div>
+    <p class="hint" id="relhint"></p>
+  </div>
+
+  <div class="card">
+    <h2>Machine</h2>
+    <div class="row">
+      <div><label for="disk">Install disk</label><input type="text" id="disk" class="mono" value="nvme0n1" autocomplete="off"></div>
+      <div><label for="firmware">Firmware</label><select id="firmware"><option value="uefi">UEFI</option><option value="bios">Legacy BIOS</option></select></div>
+    </div>
+    <p class="hint">Use <code>vda</code> for a KVM virtio disk, <code>sda</code> for SATA/SCSI. Check with <code>lsblk</code> in the installer shell.</p>
+    <label for="hostname">Hostname (blank = take it from DHCP)</label>
+    <input type="text" id="hostname" class="mono" placeholder="server01.home.lan" autocomplete="off">
+    <div class="row">
+      <div><label for="ntp">NTP server</label><input type="text" id="ntp" class="mono" placeholder="ntp.home.lan" autocomplete="off"></div>
+      <div><label for="tz">Time zone</label><input type="text" id="tz" class="mono" value="America/Phoenix" autocomplete="off"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Accounts and keys</h2>
+    <label for="admin">Admin user</label>
+    <input type="text" id="admin" class="mono" placeholder="infra-user" autocomplete="off">
+    <label for="rootHash">Root password hash</label>
+    <input type="text" id="rootHash" class="mono" placeholder="$6$..." autocomplete="off" spellcheck="false">
+    <label for="adminHash">Admin password hash</label>
+    <input type="text" id="adminHash" class="mono" placeholder="$6$..." autocomplete="off" spellcheck="false">
+    <label for="grubHash">GRUB password hash</label>
+    <input type="text" id="grubHash" class="mono" placeholder="grub.pbkdf2.sha512...." autocomplete="off" spellcheck="false">
+    <label for="luks">Temporary LUKS passphrase (15+ characters)</label>
+    <input type="text" id="luks" class="mono" placeholder="stored in the kickstart as plain text" autocomplete="off" spellcheck="false">
+    <details><summary>How to make the hashes</summary>
+<pre class="snip">openssl passwd -6
+grub2-mkpasswd-pbkdf2</pre>
+      <p class="hint">Run on a RHEL 8+ host. Paste the whole <code>$6$...</code> string, and for GRUB the whole line starting <code>grub.pbkdf2.sha512</code>. Leave a field blank to keep its CHANGE_ME placeholder.</p>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>Storage (MiB)</h2>
+    <div class="chk"><input type="checkbox" id="encrypt" checked><label for="encrypt" style="margin:0;color:var(--ink)">Encrypt the LVM volume with LUKS</label></div>
+    <div class="row3">
+      <div><label for="s_swap">swap</label><input type="number" id="s_swap" min="512" value="8192"></div>
+      <div><label for="s_root">/</label><input type="number" id="s_root" min="1024" value="20480"></div>
+      <div><label for="s_home">/home</label><input type="number" id="s_home" min="512" value="10240"></div>
+      <div><label for="s_tmp">/tmp</label><input type="number" id="s_tmp" min="512" value="5120"></div>
+      <div><label for="s_var">/var</label><input type="number" id="s_var" min="1024" value="20480"></div>
+      <div><label for="s_log">/var/log</label><input type="number" id="s_log" min="512" value="10240"></div>
+      <div><label for="s_audit">/var/log/audit</label><input type="number" id="s_audit" min="512" value="5120"></div>
+      <div><label for="s_vartmp">/var/tmp</label><input type="number" id="s_vartmp" min="512" value="5120"></div>
+    </div>
+    <label for="disksize">Disk size in GiB (optional, for the size check)</label>
+    <input type="number" id="disksize" min="1" placeholder="100">
+    <p class="hint" id="total"></p>
+  </div>
+
+  <div class="card">
+    <h2>Source and options</h2>
+    <div class="seg" role="radiogroup" aria-label="Install source">
+      <input type="radio" name="source" id="src_cd" value="cdrom" checked><label for="src_cd">DVD / ISO media</label>
+      <input type="radio" name="source" id="src_url" value="url"><label for="src_url">Internal mirror</label>
+    </div>
+    <label for="repoHost">Mirror host (used for Internal mirror)</label>
+    <input type="text" id="repoHost" class="mono" placeholder="repo.home.lan" autocomplete="off">
+    <div class="chk"><input type="checkbox" id="stig" checked><label for="stig" style="margin:0;color:var(--ink)">Apply the DISA STIG profile during install</label></div>
+  </div>
+</section>
+
+<section class="out">
+  <div class="msgs" id="msgs" aria-live="polite"></div>
+  <div class="bar">
+    <button class="primary" id="copy" type="button">Copy</button>
+    <button id="dl" type="button">Download</button>
+    <button id="reset" type="button">Reset</button>
+    <button id="theme" type="button" aria-label="Toggle light or dark theme">Theme</button>
+  </div>
+  <label for="out" class="sr">Generated kickstart</label>
+  <textarea id="out" readonly spellcheck="false"></textarea>
+  <div class="boot">
+    <b>Boot line for the installer</b>
+    <div class="row">
+      <div><label for="srv" style="margin-top:0">Kickstart server URL</label><input type="text" id="srv" class="mono" placeholder="http://192.168.122.1/ks" autocomplete="off"></div>
+      <div><label for="fname" style="margin-top:0">File name</label><input type="text" id="fname" class="mono" value="ks.cfg" autocomplete="off"></div>
+    </div>
+    <span class="cmd" id="bootline" style="margin-top:8px"></span>
+    <p class="hint">At the installer menu press <code>e</code>, add this to the end of the <code>linuxefi</code> line, then Ctrl+X. <code>fips=1</code> is required.</p>
+  </div>
+</section>
+</main>
+
+<script>
+// Kickstart generator for RHEL 7/8/9/10 (FIPS + STIG + LUKS + DHCP).
+// Pure function: buildKs(params) -> kickstart text. No DOM, no network.
+(function (root) {
+  var REL = { 7: "RHEL7", 8: "RHEL8", 9: "RHEL9", 10: "RHEL10" };
+
+  var DEFAULTS = {
+    v: 9,
+    disk: "nvme0n1",
+    firmware: "uefi",            // uefi | bios
+    source: "cdrom",             // cdrom | url
+    repoHost: "CHANGE_ME_REPO_HOST",
+    hostname: "",                // empty = take name from DHCP
+    ntp: "CHANGE_ME_NTP1.example.internal",
+    tz: "America/Phoenix",
+    admin: "CHANGE_ME_ADMIN",
+    rootHash: "CHANGE_ME_SHA512_ROOT_HASH",
+    adminHash: "CHANGE_ME_SHA512_ADMIN_HASH",
+    grubHash: "CHANGE_ME_GRUB_PBKDF2_HASH",
+    luks: "CHANGE_ME_TEMP_LUKS_PASSPHRASE",
+    encrypt: true,
+    stig: true,
+    sizes: { swap: 8192, root: 20480, home: 10240, tmp: 5120, var: 20480, log: 10240, audit: 5120, vartmp: 5120 }
+  };
+
+  function merge(p) {
+    var o = {}, k;
+    for (k in DEFAULTS) o[k] = DEFAULTS[k];
+    for (k in (p || {})) if (p[k] !== undefined && p[k] !== "" && p[k] !== null) o[k] = p[k];
+    o.sizes = {};
+    for (k in DEFAULTS.sizes) o.sizes[k] = (p && p.sizes && p.sizes[k]) ? p.sizes[k] : DEFAULTS.sizes[k];
+    o.v = parseInt(o.v, 10);
+    return o;
+  }
+
+  // Quote a value for kickstart (shell-style) when it holds spaces or special characters.
+  function q(x) {
+    x = String(x);
+    return /^[A-Za-z0-9._@%+=:,\/$-]+$/.test(x) ? x : '"' + x.replace(/(["\\])/g, "\\$1") + '"';
+  }
+
+  function buildKs(params) {
+    var p = merge(params), v = p.v, d = p.disk, s = p.sizes;
+    var w = function (c) { var a = Array.prototype.slice.call(arguments, 1); return c ? a : []; };
+    var useUrl = p.source === "url";
+    var bios = p.firmware === "bios";
+
+    var L = [
+      "#version=" + REL[v],
+      "# =====================================================================",
+      "# RHEL " + v + " kickstart | FIPS 140 mode | DISA STIG | LUKS-encrypted NVMe | DHCP",
+      "# Air-gapped build template.  Edit ONLY lines marked CHANGE_ME or EDIT.",
+      "# The installer MUST be booted with fips=1 on its kernel command line.",
+      "# The %pre section below aborts the install if fips=1 is missing.",
+      "# =====================================================================",
+      "",
+      "# ---------- Safety check: refuse to build a non-FIPS system ----------",
+      "%pre --erroronfail --interpreter=/bin/sh",
+      "if ! grep -qw 'fips=1' /proc/cmdline; then",
+      "  exec < /dev/tty3 > /dev/tty3 2>&1",
+      "  chvt 3",
+      "  echo \"*** ABORT: installer was not booted with fips=1. Reboot and add it. ***\"",
+      "  sleep 30",
+      "  exit 1",
+      "fi",
+      "%end",
+      "",
+      "# ---------- EDIT BLOCK 1: INSTALL SOURCE (air gap) ----------"
+    ].concat(w(v === 7, "install"));
+
+    if (!useUrl) {
+      L.push(
+        "# \"cdrom\" works for a DVD or BMC/virtual-media ISO. For a USB stick written with dd,",
+        "# comment it out and either let the installer use its boot media or add",
+        "# inst.repo=hd:LABEL=<ISO volume label> to the boot options.",
+        "cdrom"
+      );
+    }
+    var u = v === 7 ? 'url --url="http://' + p.repoHost + '/rhel7/"' : 'url --url="http://' + p.repoHost + '/rhel' + v + '/BaseOS/"';
+    var ap = v === 7 ? null : 'repo --name="AppStream" --baseurl="http://' + p.repoHost + '/rhel' + v + '/AppStream/"';
+    if (useUrl) {
+      L.push("# Internal mirror install source:", u);
+      if (ap) L.push(ap);
+    } else {
+      L.push('# Internal mirror instead of media (comment out "cdrom" first):', "#" + u);
+      if (ap) L.push("#" + ap);
+    }
+
+    L.push("", "# ---------- Installer behaviour ----------", "text");
+    L.push.apply(L, w(v === 7, "skipx"));
+    L.push("firstboot --disable", "reboot --eject", "",
+      "# ---------- EDIT BLOCK 2: locale, time, network ----------",
+      "lang en_US.UTF-8",
+      "keyboard --vckeymap=us --xlayouts='us'");
+    if (v === 7) L.push("timezone " + p.tz + " --isUtc --ntpservers=" + p.ntp);
+    else if (v === 8) L.push("timezone " + p.tz + " --utc --ntpservers=" + p.ntp);
+    else L.push("timezone " + p.tz + " --utc", "timesource --ntp-server=" + p.ntp);
+    L.push("# DHCP on the first NIC that has link:",
+      "network --bootproto=dhcp --device=link --onboot=yes --activate --ipv6=auto",
+      "# Fixed hostname (delete this line to take the name from DHCP):",
+      p.hostname ? "network --hostname=" + p.hostname : "#network --hostname=CHANGE_ME_HOSTNAME.example.internal",
+      "",
+      "# ---------- EDIT BLOCK 3: accounts (hashes only, never plaintext) ----------");
+    L.push.apply(L, w(v === 7, "auth --enableshadow --passalgo=sha512"));
+    L.push("rootpw --iscrypted " + p.rootHash,
+      "user --name=" + p.admin + " --groups=wheel --iscrypted --password=" + p.adminHash,
+      "",
+      "# ---------- Security baseline ----------",
+      "selinux --enforcing",
+      "firewall --enabled --service=ssh",
+      "services --enabled=chronyd,sshd,auditd,rsyslog,firewalld",
+      "",
+      "# ---------- EDIT BLOCK 4: storage (NVMe, LUKS, STIG partition layout) ----------",
+      p.encrypt
+        ? "# Only the LVM physical volume is encrypted. /boot and /boot/efi stay clear"
+        : "# ENCRYPTION IS OFF in this kickstart. The STIG expects data at rest to be encrypted.",
+      p.encrypt
+        ? "# because the firmware and GRUB must read them before unlock."
+        : "# Use only if the drive is self-encrypting (OPAL) or covered by another control.",
+      "zerombr",
+      "ignoredisk --only-use=" + d,
+      "clearpart --all --initlabel --drives=" + d,
+      "# GRUB superuser password (STIG). Create with: grub2-mkpasswd-pbkdf2",
+      "bootloader --location=mbr --boot-drive=" + d + " --iscrypted --password=" + p.grubHash,
+      "");
+
+    var efi = "part /boot/efi --fstype=efi --size=600 --ondisk=" + d + " --fsoptions=\"umask=0077,shortname=winnt,nodev,nosuid\"";
+    var bio = "part biosboot --fstype=biosboot --size=2 --ondisk=" + d;
+    if (bios) {
+      L.push("# Legacy BIOS layout (for UEFI, use the /boot/efi line below instead):",
+        "#" + efi, bio);
+    } else {
+      L.push("# UEFI layout. For legacy BIOS replace the /boot/efi line with:",
+        "#   " + bio, efi);
+    }
+    L.push("part /boot --fstype=xfs --size=1024 --ondisk=" + d + " --fsoptions=\"nodev,nosuid\"");
+
+    var pv = "part pv.01 --fstype=lvmpv --size=1 --grow --ondisk=" + d;
+    if (!p.encrypt) {
+      L.push(pv);
+    } else if (v === 7) {
+      L.push("# RHEL 7 supports LUKS1 only.", pv + " --encrypted --passphrase=" + q(p.luks));
+    } else {
+      L.push("# LUKS2 with PBKDF2 (argon2 is not FIPS-approved). If your installer rejects",
+        "# --pbkdf (older " + REL[v] + " minor), delete that one option.",
+        pv + " --encrypted --luks-version=luks2 --pbkdf=pbkdf2 --passphrase=" + q(p.luks));
+    }
+    L.push("volgroup vg_system pv.01", "",
+      "# Sizes are in MiB. Free space is left in the VG for later growth (lvextend).",
+      "logvol swap          --vgname=vg_system --name=lv_swap  --fstype=swap --size=" + s.swap,
+      "logvol /             --vgname=vg_system --name=lv_root  --fstype=xfs  --size=" + s.root,
+      "logvol /home         --vgname=vg_system --name=lv_home  --fstype=xfs  --size=" + s.home + " --fsoptions=\"nodev,nosuid\"",
+      "logvol /tmp          --vgname=vg_system --name=lv_tmp   --fstype=xfs  --size=" + s.tmp + " --fsoptions=\"nodev,nosuid,noexec\"",
+      "logvol /var          --vgname=vg_system --name=lv_var   --fstype=xfs  --size=" + s.var + " --fsoptions=\"nodev\"",
+      "logvol /var/log      --vgname=vg_system --name=lv_log   --fstype=xfs  --size=" + s.log + " --fsoptions=\"nodev,nosuid,noexec\"",
+      "logvol /var/log/audit --vgname=vg_system --name=lv_audit --fstype=xfs --size=" + s.audit + " --fsoptions=\"nodev,nosuid,noexec\"",
+      "logvol /var/tmp      --vgname=vg_system --name=lv_vartmp --fstype=xfs --size=" + s.vartmp + " --fsoptions=\"nodev,nosuid,noexec\"",
+      "",
+      "# ---------- Packages (must exist on the media or internal repo) ----------",
+      "%packages --ignoremissing");
+
+    if (v === 7) {
+      L.push("@core", "aide", "audit", "chrony", "dracut-fips", "dracut-fips-aesni", "firewalld", "opensc",
+        "openscap", "openscap-scanner", "policycoreutils-python", "rsyslog", "scap-security-guide", "sudo",
+        "tmux", "usbguard", "-iwl*firmware", "-telnet-server", "-rsh-server", "-ypserv", "-tftp-server");
+    } else {
+      L.push("@^minimal-environment", "aide", "audit", "chrony", "crypto-policies-scripts", "fapolicyd",
+        "firewalld", "opensc", "openscap", "openscap-scanner", "openssh-server");
+      L.push.apply(L, w(v < 10, "openssl-pkcs11"));
+      L.push.apply(L, w(v === 10, "pkcs11-provider"));
+      L.push("policycoreutils-python-utils", "rsyslog", "rsyslog-gnutls", "scap-security-guide", "sudo", "tmux",
+        "usbguard", "-iwl*-firmware");
+    }
+    L.push("%end", "");
+
+    var addon = v <= 8 ? "org_fedora_oscap" : "com_redhat_oscap";
+    var stig = [
+      "# ---------- DISA STIG applied by the OpenSCAP installer add-on ----------",
+      "# Uses the scap-security-guide content that ships with this release. Do not",
+      "# swap in content from a different minor release.",
+      "%addon " + addon,
+      "    content-type = scap-security-guide",
+      "    profile = xccdf_org.ssgproject.content_profile_stig",
+      "%end"
+    ];
+    if (p.stig) L.push.apply(L, stig);
+    else {
+      L.push("# STIG add-on DISABLED in this kickstart (commented out below).");
+      stig.slice(3).forEach(function (x) { L.push("#" + x); });
+    }
+    L.push("",
+      "# kdump is disabled by the STIG unless a documented need exists",
+      "%addon com_redhat_kdump --disable",
+      "%end",
+      "",
+      "# ---------- Post-install ----------",
+      "%post --log=/root/ks-post.log",
+      "set -x",
+      "# Record what the installer saw (FIPS entries should be > 0):",
+      "cat /proc/cmdline",
+      "grubby --info=ALL | grep -c 'fips=1' || true",
+      "",
+      "# STIG: /dev/shm hardening",
+      "grep -q '^tmpfs[[:space:]]\\+/dev/shm' /etc/fstab || \\",
+      "  echo 'tmpfs /dev/shm tmpfs defaults,nodev,nosuid,noexec 0 0' >> /etc/fstab",
+      "",
+      "# USBGuard: allow devices present now so the console keyboard keeps working",
+      "if rpm -q usbguard >/dev/null 2>&1; then",
+      "  usbguard generate-policy > /etc/usbguard/rules.conf 2>/dev/null || true",
+      "  chmod 0600 /etc/usbguard/rules.conf || true",
+      "fi",
+      "",
+      "echo \"Built from kickstart on $(date -u +%Y-%m-%dT%H:%M:%SZ)\" > /etc/build-info",
+      "%end");
+    return L.join("\n") + "\n";
+  }
+
+  var api = { buildKs: buildKs, DEFAULTS: DEFAULTS, REL: REL };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.KSB = api;
+})(typeof window !== "undefined" ? window : this);
+
+</script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var KEYS = ["disk","firmware","hostname","ntp","tz","admin","rootHash","adminHash","grubHash","luks","repoHost","disksize","srv","fname"];
+  var SIZE = ["swap","root","home","tmp","var","log","audit","vartmp"];
+  var HINT = {
+    7: "RHEL 7 is past end of maintenance (June 2024). Uses LUKS1 and the install command.",
+    8: "LUKS2 with PBKDF2. OpenSCAP add-on name: org_fedora_oscap.",
+    9: "LUKS2 with PBKDF2. OpenSCAP add-on name: com_redhat_oscap.",
+    10: "LUKS2 with PBKDF2. Confirm the STIG profile exists on your minor release."
+  };
+  var DEFAULT_SRV = (location.protocol === "http:" || location.protocol === "https:") && location.host
+    ? location.protocol + "//" + location.host + location.pathname.replace(/\/[^\/]*$/, "") : "http://SERVER/ks";
+
+  function val(id) { return $(id).value.trim(); }
+  function radio(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ""; }
+
+  function params() {
+    var p = { v: radio("v"), source: radio("source"), encrypt: $("encrypt").checked, stig: $("stig").checked, sizes: {} };
+    KEYS.forEach(function (k) { if (["disksize","srv","fname"].indexOf(k) < 0) p[k] = val(k); });
+    SIZE.forEach(function (k) { p.sizes[k] = parseInt($("s_" + k).value, 10) || 0; });
+    return p;
+  }
+
+  function warnings(p, text) {
+    var w = [];
+    var live = text.split("\n").filter(function (l) { return l.charAt(0) !== "#"; }).join("\n");
+    var left = live.match(/CHANGE_ME[A-Z0-9_]*/g);
+    if (left) {
+      var u = left.filter(function (x, i) { return left.indexOf(x) === i; });
+      w.push("Still to fill in: " + u.join(", "));
+    }
+    if (p.rootHash && !/^\$6\$/.test(p.rootHash)) w.push("Root hash should be SHA-512 and start with $6$.");
+    if (p.adminHash && !/^\$6\$/.test(p.adminHash)) w.push("Admin hash should be SHA-512 and start with $6$.");
+    if (p.grubHash && !/^grub\.pbkdf2\.sha512\./.test(p.grubHash)) w.push("GRUB hash should start with grub.pbkdf2.sha512.");
+    if (p.encrypt && p.luks && p.luks.length < 15) w.push("LUKS passphrase is shorter than 15 characters.");
+    if (p.hostname && !/^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$/.test(p.hostname)) w.push("Hostname has characters that are not allowed.");
+    if (p.disk && !/^[a-zA-Z0-9]+$/.test(p.disk)) w.push("Disk name should be a bare device name such as nvme0n1 or vda.");
+    if (p.source === "url" && !p.repoHost) w.push("Internal mirror selected but no mirror host entered.");
+    var mib = 1024 + (p.firmware === "uefi" ? 600 : 2);
+    SIZE.forEach(function (k) { mib += p.sizes[k]; });
+    var gib = (mib / 1024).toFixed(1);
+    $("total").textContent = "Total partitions: about " + gib + " GiB.";
+    var ds = parseFloat($("disksize").value);
+    if (ds && mib / 1024 > ds) w.push("Partitions total " + gib + " GiB but the disk is " + ds + " GiB. Shrink the sizes or use a larger disk.");
+    if (p.encrypt && p.luks) w.push("This kickstart holds the LUKS passphrase as plain text. Treat the file as secret and delete it after the build.");
+    if (!p.encrypt) w.push("Encryption is off. The STIG expects data at rest to be encrypted.");
+    if (!p.stig) w.push("STIG profile is off. This build will not be hardened.");
+    return w;
+  }
+
+  function render() {
+    var p = params();
+    $("relhint").textContent = HINT[p.v] || "";
+    var text = KSB.buildKs(p);
+    $("out").value = text;
+    var w = warnings(p, text);
+    var box = $("msgs");
+    box.textContent = "";
+    if (!w.length) { var ok = document.createElement("div"); ok.className = "msg ok"; ok.textContent = "No problems found."; box.appendChild(ok); }
+    w.forEach(function (m) { var d = document.createElement("div"); d.className = "msg warn"; d.textContent = m; box.appendChild(d); });
+    var base = (val("srv") || DEFAULT_SRV).replace(/\/+$/, "");
+    $("bootline").textContent = "fips=1 inst.ks=" + base + "/" + (val("fname") || "ks.cfg");
+  }
+
+  function copy() {
+    var t = $("out");
+    var done = function (ok) { $("copy").textContent = ok ? "Copied" : "Press Ctrl+C"; setTimeout(function () { $("copy").textContent = "Copy"; }, 1600); };
+    try {
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t.value).then(function () { done(true); }, function () { fallback(); }); return; }
+    } catch (e) {}
+    fallback();
+    function fallback() { try { t.focus(); t.select(); done(document.execCommand("copy")); } catch (e) { done(false); } }
+  }
+
+  function download() {
+    var blob = new Blob([$("out").value], { type: "text/plain" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (val("fname") || "ks.cfg").replace(/[^A-Za-z0-9._-]/g, "_");
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  function reset() {
+    var D = KSB.DEFAULTS;
+    ["hostname","ntp","admin","rootHash","adminHash","grubHash","luks","repoHost","disksize","srv"].forEach(function (k) { $(k).value = ""; });
+    $("disk").value = D.disk; $("tz").value = D.tz; $("fname").value = "ks.cfg"; $("firmware").value = "uefi";
+    SIZE.forEach(function (k) { $("s_" + k).value = D.sizes[k]; });
+    $("encrypt").checked = true; $("stig").checked = true;
+    $("v9").checked = true; $("src_cd").checked = true;
+    render();
+  }
+
+  function theme() {
+    var r = document.documentElement, cur = r.getAttribute("data-theme");
+    if (!cur) cur = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    var next = cur === "dark" ? "light" : "dark";
+    r.setAttribute("data-theme", next);
+    try { localStorage.setItem("ksb-theme", next); } catch (e) {}
+  }
+  try { var t = localStorage.getItem("ksb-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}
+
+  document.querySelectorAll("input,select").forEach(function (el) { el.addEventListener("input", render); el.addEventListener("change", render); });
+  $("copy").addEventListener("click", copy);
+  $("dl").addEventListener("click", download);
+  $("reset").addEventListener("click", reset);
+  $("theme").addEventListener("click", theme);
+  render();
+})();
+</script>
+</body>
+</html>
