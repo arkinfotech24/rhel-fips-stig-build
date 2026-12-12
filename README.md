@@ -11,6 +11,7 @@ installer add-on, a LUKS-encrypted NVMe system disk, and DHCP networking.
 | `kickstarts/rhelN-fips-stig-ks.cfg` | One editable kickstart per release. Edit every `CHANGE_ME` value. |
 | `web/index.html` | Kickstart builder page: pick a release, fill in values, copy or download `ks.cfg`. Runs in the browser, sends nothing anywhere. |
 | `scripts/setup-ks-server.sh` | Sets up Apache on a lab host and serves the builder page and template kickstarts at `/ks/`. |
+| `scripts/secure-ks-server.sh` | Adds a user name and password to the web server, and limits published kickstarts to the lab network. |
 | `scripts/publish-ks.sh` | Validates a finished kickstart and publishes it for the installer to fetch. |
 | `docs/RHEL_FIPS_STIG_Build_SOP.docx` | The standard build procedure. |
 | `docs/RHEL_Kickstart_Home_Lab_Steps.docx` | How to test a kickstart in a lab VM first. |
@@ -31,8 +32,9 @@ Syntax-validated with pykickstart. Not yet test-installed on hardware: run one l
 
 ```
 sudo bash scripts/setup-ks-server.sh          # web server + builder page
+sudo bash scripts/secure-ks-server.sh <user>  # login for the page; installer URL limited to the lab network
 # open http://<host>/ks/ , fill in the form, download ks.cfg
 sudo bash scripts/publish-ks.sh ~/Downloads/ks.cfg
-# boot the installer with:  fips=1 inst.ks=http://<host>/ks/ks.cfg
-sudo rm /var/www/html/ks/ks.cfg                # delete it after the build
+# boot the installer with:  fips=1 inst.ks=http://<host>/ks/published/ks.cfg
+sudo rm /var/www/html/ks/published/ks.cfg                # delete it after the build
 ```

@@ -18,12 +18,19 @@ if grep -v '^[[:space:]]*#' "$f" | grep -q 'CHANGE_ME'; then
   exit 1
 fi
 
-ksvalidator -v "$ver" "$f"
+# Older hosts (RHEL 7) ship a pykickstart that does not know newer releases.
+if ksvalidator -l 2>/dev/null | grep -qx "$ver"; then
+  ksvalidator -v "$ver" "$f"
+else
+  echo "WARNING: this host's pykickstart does not support $ver, so the syntax check was skipped." >&2
+  echo "         Validate on a newer host:  ksvalidator -v $ver $f" >&2
+fi
 
 # Not world-readable: a finished kickstart holds a plain-text LUKS passphrase.
-install -m 0640 -o root -g apache "$f" "/var/www/html/ks/$name"
-restorecon "/var/www/html/ks/$name" 2>/dev/null || true
+mkdir -p /var/www/html/ks/published
+install -m 0640 -o root -g apache "$f" "/var/www/html/ks/published/$name"
+restorecon "/var/www/html/ks/published/$name" 2>/dev/null || true
 
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
-echo "Published: http://${IP:-<this-host>}/ks/$name"
-echo "Delete it after the build:  sudo rm /var/www/html/ks/$name"
+echo "Published: http://${IP:-<this-host>}/ks/published/$name"
+echo "Delete it after the build:  sudo rm /var/www/html/ks/published/$name"

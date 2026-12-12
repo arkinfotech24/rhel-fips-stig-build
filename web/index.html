@@ -158,7 +158,7 @@ grub2-mkpasswd-pbkdf2</pre>
   <div class="boot">
     <b>Boot line for the installer</b>
     <div class="row">
-      <div><label for="srv" style="margin-top:0">Kickstart server URL</label><input type="text" id="srv" class="mono" placeholder="http://192.168.122.1/ks" autocomplete="off"></div>
+      <div><label for="srv" style="margin-top:0">Kickstart server URL</label><input type="text" id="srv" class="mono" placeholder="http://192.168.122.1/ks/published" autocomplete="off"></div>
       <div><label for="fname" style="margin-top:0">File name</label><input type="text" id="fname" class="mono" value="ks.cfg" autocomplete="off"></div>
     </div>
     <span class="cmd" id="bootline" style="margin-top:8px"></span>
@@ -402,7 +402,7 @@ grub2-mkpasswd-pbkdf2</pre>
     10: "LUKS2 with PBKDF2. Confirm the STIG profile exists on your minor release."
   };
   var DEFAULT_SRV = (location.protocol === "http:" || location.protocol === "https:") && location.host
-    ? location.protocol + "//" + location.host + location.pathname.replace(/\/[^\/]*$/, "") : "http://SERVER/ks";
+    ? location.protocol + "//" + location.host + location.pathname.replace(/\/[^\/]*$/, "") + "/published" : "http://SERVER/ks/published";
 
   function val(id) { return $(id).value.trim(); }
   function radio(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ""; }
