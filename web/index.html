@@ -61,6 +61,8 @@ textarea{width:100%;height:520px;resize:vertical;border:1px solid var(--line);bo
 details{margin-top:8px} summary{cursor:pointer;color:var(--accent)}
 pre.snip{margin:6px 0 0;padding:8px 10px;background:var(--code-bg);color:var(--code-ink);border-radius:6px;overflow:auto;font-size:12px}
 .sr{position:absolute;left:-9999px}
+[hidden]{display:none!important}
+.sub{margin:8px 0 0;padding:10px 12px;border:1px dashed var(--line);border-radius:8px}
 </style>
 </head>
 <body>
@@ -118,6 +120,18 @@ grub2-mkpasswd-pbkdf2</pre>
   <div class="card">
     <h2>Storage (MiB)</h2>
     <div class="chk"><input type="checkbox" id="encrypt" checked><label for="encrypt" style="margin:0;color:var(--ink)">Encrypt the LVM volume with LUKS</label></div>
+    <div class="chk"><input type="checkbox" id="tang"><label for="tang" style="margin:0;color:var(--ink)">Auto-unlock with a Tang server (no passphrase typed at boot)</label></div>
+    <div class="sub" id="tangbox" hidden>
+      <label for="tangUrl" style="margin-top:0">Tang server URL</label>
+      <input type="text" id="tangUrl" class="mono" placeholder="http://172.25.250.132:7500" autocomplete="off" spellcheck="false">
+      <label for="tangThumb">Tang key thumbprint</label>
+      <input type="text" id="tangThumb" class="mono" placeholder="from: sudo tang-show-keys 7500" autocomplete="off" spellcheck="false">
+      <details><summary>How to set up the Tang server</summary>
+<pre class="snip">sudo bash scripts/setup-tang-server.sh 7500
+sudo tang-show-keys 7500</pre>
+        <p class="hint">Run on the server that will hold the keys. The second command prints the thumbprint. The new machine must reach the server during install and at every boot. The passphrase stays as a fallback.</p>
+      </details>
+    </div>
     <div class="bar" style="margin:6px 0 4px">
       <button type="button" id="preset_default">Default sizes (about 85 GiB)</button>
       <button type="button" id="preset_small">Small lab disk (about 32 GiB)</button>
@@ -192,6 +206,9 @@ grub2-mkpasswd-pbkdf2</pre>
     grubHash: "CHANGE_ME_GRUB_PBKDF2_HASH",
     luks: "CHANGE_ME_TEMP_LUKS_PASSPHRASE",
     encrypt: true,
+    tang: false,                 // true = bind LUKS to a Tang server (Clevis) so boot needs no passphrase
+    tangUrl: "http://CHANGE_ME_TANG_HOST:7500",
+    tangThumb: "CHANGE_ME_TANG_THUMBPRINT",
     stig: true,
     sizes: { swap: 8192, root: 20480, home: 10240, tmp: 5120, var: 20480, log: 10240, audit: 5120, vartmp: 5120 }
   };
@@ -212,8 +229,12 @@ grub2-mkpasswd-pbkdf2</pre>
     return /^[A-Za-z0-9._@%+=:,\/$-]+$/.test(x) ? x : '"' + x.replace(/(["\\])/g, "\\$1") + '"';
   }
 
+  // Quote a value for a POSIX shell inside %post.
+  function sq(x) { return "'" + String(x).replace(/'/g, "'\\''") + "'"; }
+
   function buildKs(params) {
     var p = merge(params), v = p.v, d = p.disk, s = p.sizes;
+    var tang = !!(p.encrypt && p.tang);
     var w = function (c) { var a = Array.prototype.slice.call(arguments, 1); return c ? a : []; };
     var useUrl = p.source === "url";
     var bios = p.firmware === "bios";
@@ -318,6 +339,7 @@ grub2-mkpasswd-pbkdf2</pre>
         "# --pbkdf (older " + REL[v] + " minor), delete that one option.",
         pv + " --encrypted --luks-version=luks2 --pbkdf=pbkdf2 --passphrase=" + q(p.luks));
     }
+    if (tang) L.push("# Tang auto-unlock is bound in %post. The passphrase above stays as a fallback.");
     L.push("volgroup vg_system pv.01", "",
       "# Sizes are in MiB. Free space is left in the VG for later growth (lvextend).",
       "logvol swap          --vgname=vg_system --name=lv_swap  --fstype=swap --size=" + s.swap,
@@ -344,6 +366,7 @@ grub2-mkpasswd-pbkdf2</pre>
       L.push("policycoreutils-python-utils", "rsyslog", "rsyslog-gnutls", "scap-security-guide", "sudo", "tmux",
         "usbguard", "-iwl*-firmware");
     }
+    if (tang) L.push("clevis", "clevis-luks", "clevis-dracut");
     L.push("%end", "");
 
     var addon = v <= 8 ? "org_fedora_oscap" : "com_redhat_oscap";
@@ -383,9 +406,29 @@ grub2-mkpasswd-pbkdf2</pre>
       "  chmod 0600 /etc/usbguard/rules.conf || true",
       "fi",
       "",
+      "__TANG__",
       "echo \"Built from kickstart on $(date -u +%Y-%m-%dT%H:%M:%SZ)\" > /etc/build-info",
       "%end");
-    return L.join("\n") + "\n";
+    var tb = tang ? [
+      "# Tang auto-unlock (Clevis): bind the LUKS volume to the Tang server so the",
+      "# disk unlocks at boot without typing. The passphrase stays as a fallback.",
+      "# The Tang server must be reachable from this installer. If the bind fails the",
+      "# build still finishes and the passphrase prompt remains.",
+      "LUKSDEV=$(blkid -t TYPE=crypto_LUKS -o device | head -n 1)",
+      "if [ -n \"$LUKSDEV\" ]; then",
+      "  printf '%s' " + sq(p.luks) + " | clevis luks bind -f -y -k - -d \"$LUKSDEV\" tang \\",
+      "    " + sq(JSON.stringify({ url: p.tangUrl, thp: p.tangThumb })) + " \\",
+      "    || echo 'WARNING: Tang bind failed. The disk unlocks with the passphrase only.'",
+      "  # The initramfs needs the network up (DHCP) before it can ask Tang for the key",
+      "  grubby --update-kernel=ALL --args='rd.neednet=1 ip=dhcp'",
+      "  FIPSADD=''",
+      "  [ \"$(cat /proc/sys/crypto/fips_enabled 2>/dev/null)\" = 1 ] && FIPSADD='--add fips'",
+      "  for k in /lib/modules/*; do kv=$(basename \"$k\"); dracut -f $FIPSADD \"/boot/initramfs-${kv}.img\" \"$kv\"; done",
+      "fi",
+      ""
+    ] : [];
+    var out = L.join("\n") + "\n";
+    return out.replace("__TANG__\n", tb.join("\n") + (tb.length ? "\n" : ""));
   }
 
   var api = { buildKs: buildKs, DEFAULTS: DEFAULTS, REL: REL };
@@ -397,7 +440,7 @@ grub2-mkpasswd-pbkdf2</pre>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var KEYS = ["disk","firmware","hostname","ntp","tz","admin","rootHash","adminHash","grubHash","luks","repoHost","disksize","srv","fname"];
+  var KEYS = ["disk","firmware","hostname","ntp","tz","admin","rootHash","adminHash","grubHash","luks","repoHost","tangUrl","tangThumb","disksize","srv","fname"];
   var SIZE = ["swap","root","home","tmp","var","log","audit","vartmp"];
   var HINT = {
     7: "RHEL 7 is past end of maintenance (June 2024). Uses LUKS1 and the install command.",
@@ -412,7 +455,7 @@ grub2-mkpasswd-pbkdf2</pre>
   function radio(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ""; }
 
   function params() {
-    var p = { v: radio("v"), source: radio("source"), encrypt: $("encrypt").checked, stig: $("stig").checked, sizes: {} };
+    var p = { v: radio("v"), source: radio("source"), encrypt: $("encrypt").checked, tang: $("tang").checked, stig: $("stig").checked, sizes: {} };
     KEYS.forEach(function (k) { if (["disksize","srv","fname"].indexOf(k) < 0) p[k] = val(k); });
     SIZE.forEach(function (k) { p.sizes[k] = parseInt($("s_" + k).value, 10) || 0; });
     return p;
@@ -439,6 +482,12 @@ grub2-mkpasswd-pbkdf2</pre>
     $("total").textContent = "Total partitions: about " + gib + " GiB.";
     var ds = parseFloat($("disksize").value);
     if (ds && mib / 1024 > ds) w.push("Partitions total " + gib + " GiB but the disk is " + ds + " GiB. Shrink the sizes or use a larger disk.");
+    if (p.tang && !p.encrypt) w.push("Tang auto-unlock does nothing when encryption is off.");
+    if (p.tang && p.encrypt) {
+      if (p.tangUrl && !/^https?:\/\/[^\s"'\\]+$/.test(p.tangUrl)) w.push("Tang URL must start with http:// or https:// and have no spaces or quotes.");
+      if (p.tangThumb && !/^[A-Za-z0-9_-]{27,64}$/.test(p.tangThumb)) w.push("Tang thumbprint looks wrong. It is 27 to 64 letters, digits, - and _ (run: tang-show-keys 7500).");
+      w.push("The Tang server must be reachable while this machine installs. If it is not, the build still finishes and you type the passphrase at boot.");
+    }
     if (p.encrypt && p.luks) w.push("This kickstart holds the LUKS passphrase as plain text. Treat the file as secret and delete it after the build.");
     if (!p.encrypt) w.push("Encryption is off. The STIG expects data at rest to be encrypted.");
     if (!p.stig) w.push("STIG profile is off. This build will not be hardened.");
@@ -448,6 +497,8 @@ grub2-mkpasswd-pbkdf2</pre>
   function render() {
     var p = params();
     $("relhint").textContent = HINT[p.v] || "";
+    $("tangbox").hidden = !(p.tang && p.encrypt);
+    $("tang").disabled = !p.encrypt;
     var text = KSB.buildKs(p);
     $("out").value = text;
     var w = warnings(p, text);
@@ -480,10 +531,10 @@ grub2-mkpasswd-pbkdf2</pre>
 
   function reset() {
     var D = KSB.DEFAULTS;
-    ["hostname","ntp","admin","rootHash","adminHash","grubHash","luks","repoHost","disksize","srv"].forEach(function (k) { $(k).value = ""; });
+    ["hostname","ntp","admin","rootHash","adminHash","grubHash","luks","repoHost","tangUrl","tangThumb","disksize","srv"].forEach(function (k) { $(k).value = ""; });
     $("disk").value = D.disk; $("tz").value = D.tz; $("fname").value = "ks.cfg"; $("firmware").value = "uefi";
     SIZE.forEach(function (k) { $("s_" + k).value = D.sizes[k]; });
-    $("encrypt").checked = true; $("stig").checked = true;
+    $("encrypt").checked = true; $("tang").checked = false; $("stig").checked = true;
     $("v9").checked = true; $("src_cd").checked = true;
     render();
   }

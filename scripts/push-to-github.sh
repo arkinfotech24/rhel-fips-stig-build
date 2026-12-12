@@ -29,6 +29,9 @@ hits="$(grep -rElI 'grub\.pbkdf2\.sha512\.[0-9]+\.[0-9A-Fa-f]{40,}' . --exclude-
 hits="$(grep -rHn --include='*.cfg' --exclude-dir=.git -e '--passphrase=' . | grep -v 'CHANGE_ME' | cut -d: -f1,2 || true)"
 [ -n "$hits" ] && { echo "REAL LUKS PASSPHRASE found at (file:line):"; echo "$hits"; fail=1; }
 
+hits="$(grep -rHnE --include='*.cfg' --exclude-dir=.git 'printf .%s. .*\| clevis luks bind' . | grep -v 'CHANGE_ME' | cut -d: -f1,2 || true)"
+[ -n "$hits" ] && { echo "REAL LUKS PASSPHRASE (Tang bind line) found at (file:line):"; echo "$hits"; fail=1; }
+
 hits="$(find . -name 'ks.cfg' -not -path './.git/*' || true)"
 [ -n "$hits" ] && { echo "A filled-in ks.cfg is inside the repo folder:"; echo "$hits"; fail=1; }
 

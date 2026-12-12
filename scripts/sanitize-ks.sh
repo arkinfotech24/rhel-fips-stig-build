@@ -11,6 +11,7 @@ sed -E -e 's~^rootpw --iscrypted .*~rootpw --iscrypted CHANGE_ME_SHA512_ROOT_HAS
     -e '/^user / s~--password=.*~--password=CHANGE_ME_SHA512_ADMIN_HASH~' \
     -e '/^bootloader/ s~--password=.*~--password=CHANGE_ME_GRUB_PBKDF2_HASH~' \
     -e 's~--passphrase=("[^"]*"|[^ ]*)~--passphrase=CHANGE_ME_TEMP_LUKS_PASSPHRASE~' \
+    -e 's~^([[:space:]]*printf \x27%s\x27 ).* \| clevis luks bind~\1\x27CHANGE_ME_TEMP_LUKS_PASSPHRASE\x27 | clevis luks bind~' \
     "$in" > "$out"
 
 echo "Wrote $out"
